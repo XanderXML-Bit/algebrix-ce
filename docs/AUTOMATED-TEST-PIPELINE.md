@@ -23,7 +23,7 @@ Revalidate current screen baselines on the self-hosted real-ROM lane.
 
 ## Tier 2: Emulator Smoke Tests (new)
 
-- Runner: self-hosted Windows (or Linux with CEmu + AutoTester installed)
+- Local host with CEmu and AutoTester installed
 - Windows setup note: use the official CEmu release for `CEmu.exe`; build standalone `autotester.exe` from the matching upstream CEmu source tag because release assets do not currently ship that CLI binary.
 - Inputs:
 - official split-suite launcher `bin/launcher/CALCENG.8xp`
@@ -164,8 +164,6 @@ Current status on 2026-03-27:
   - `npm run --silent test:cemu -- --json` -> status `passed`
 - CI wiring now has two emulator layers:
   - `.github/workflows/test.yml` always runs `python -m pytest tests/cemu -q` on hosted Ubuntu for the fake-backed hardening suite plus real-lane skip validation.
-  - `.github/workflows/test.yml` also defines a self-hosted Windows `cemu-headless` job, gated by repository variable `CEMU_HEADLESS_ENABLED=true` or workflow-dispatch input `run_cemu_headless=true`, that runs the Python validation wrapper and the TypeScript headless smoke suite against the real ROM/toolchain.
-  - `.github/workflows/test.yml` now defines a separate self-hosted Windows `cemu-release-candidate` job, gated by repository variable `CEMU_RELEASE_CANDIDATE_GATE_ENABLED=true` or workflow-dispatch input `run_release_candidate_gate=true`, that runs `python scripts/cemu/release_candidate_gate.py` against the real ROM/toolchain.
 - The self-hosted headless and release-candidate jobs both write evidence into `${RUNNER_TEMP}` instead of tracked repo paths, which removes worktree churn and reduces cross-run artifact collisions.
 - The release-candidate gate now also enforces archive lifecycle stability by checking that `transfer_count` and `loaded_archive_count` stay consistent across the arTIfiCE handoff, the CalcEngine launch verifier, and all repeated attempts before declaring `release_candidate_ready=true`.
 - The release-candidate evidence root is now pruned for stale single-attempt artifacts and out-of-range `attempt-*` directories before each rerun, so release artifacts reflect only the current execution.
@@ -204,8 +202,7 @@ Pass 89 additions:
 
 1. Keep `.github/workflows/test.yml` for Tier 1.
 2. Keep the hosted `cemu-python` job in `.github/workflows/test.yml` as the always-on emulator hardening lane.
-3. Enable the self-hosted `cemu-headless` job in `.github/workflows/test.yml` by setting repository variable `CEMU_HEADLESS_ENABLED=true` on the Windows runner installation that already has `rom/Rom.rom`, `autotester.exe`, and `cemu-headless.exe`.
-4. Enable the self-hosted `cemu-release-candidate` job in `.github/workflows/test.yml` by setting repository variable `CEMU_RELEASE_CANDIDATE_GATE_ENABLED=true` when continuous real-ROM release-candidate evidence is desired, or use `workflow_dispatch` for manual one-off runs.
+3. Run the [real-ROM release checks](../tests/cemu/README.md#run-real-rom-release-checks-outside-actions) outside GitHub Actions.
 5. Gate release workflow so Tier 2 must pass before packaging after the self-hosted lanes are marked required in branch protection.
 
 ## Artifact and Baseline Strategy
@@ -239,4 +236,4 @@ Pass 89 additions:
 - Archive<->RAM swap edge cases are still simulator-driven in the PowerShell harness. `partial_load`, `memory_pressure`, and `archive_full` are now regression-tested, but they are not yet observable through the real `cemu-headless` wrapper.
 - Real STO/RCL and genuine calculator OOM pathways are still fake-backed in `tests/cemu/edge-cases/fake-hardening-cases.json` because the wrapper key map does not expose those flows.
 - Physical calculator confirmation remains outside CI and is still required before release sign-off.
-- The release workflow is not automatically chained to the self-hosted CEmu lane until that job is enforced through repository branch protection / required checks.
+- The release workflow does not run the separate real-ROM release checks.
