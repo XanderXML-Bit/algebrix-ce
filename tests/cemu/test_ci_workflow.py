@@ -43,52 +43,12 @@ def get_step(job: dict[str, object], step_name: str) -> dict[str, object]:
     raise AssertionError(f"Job is missing step '{step_name}'.")
 
 
-def test_ci_workflow_exposes_opt_in_release_candidate_dispatch_input() -> None:
+def test_ci_workflow_keeps_rom_validation_outside_actions() -> None:
     workflow = load_test_workflow()
     on_block = get_workflow_on_block(workflow)
-    workflow_dispatch = on_block.get("workflow_dispatch")
-
-    assert isinstance(workflow_dispatch, dict)
-    assert isinstance(workflow_dispatch.get("inputs"), dict)
-
-    release_candidate_input = workflow_dispatch["inputs"].get("run_release_candidate_gate")
-    assert isinstance(release_candidate_input, dict)
-    assert release_candidate_input["type"] == "boolean"
-    assert release_candidate_input["required"] is False
-    assert release_candidate_input["default"] is False
-
-
-def test_ci_workflow_defines_dedicated_self_hosted_release_candidate_job() -> None:
-    workflow = load_test_workflow()
-    job = get_job(workflow, "cemu-release-candidate")
-
-    assert job["name"] == "CEmu Release Candidate Gate"
-    assert job["runs-on"] == ["self-hosted", "windows", "cemu"]
-    assert "vars.CEMU_RELEASE_CANDIDATE_GATE_ENABLED == 'true'" in str(job["if"])
-    assert "github.event.inputs.run_release_candidate_gate == 'true'" in str(job["if"])
-
-
-def test_ci_workflow_release_candidate_job_runs_gate_and_uploads_artifacts() -> None:
-    workflow = load_test_workflow()
-    job = get_job(workflow, "cemu-release-candidate")
-
-    prepare_step = get_step(job, "Prepare release candidate artifact directory")
-    gate_step = get_step(job, "Run release candidate confidence gate")
-    upload_step = get_step(job, "Upload release candidate artifacts")
-
-    prepare_script = str(prepare_step["run"])
-    gate_script = str(gate_step["run"])
-
-    assert "calcengine-cemu-release-candidate" in prepare_script
-    assert "CALCENGINE_CEMU_RELEASE_CANDIDATE_ROOT" in prepare_script
-    assert "CALCENGINE_CEMU_RELEASE_CANDIDATE_CONFIDENCE_PATH" in prepare_script
-    assert "CALCENGINE_CEMU_RELEASE_CANDIDATE_EVIDENCE_DIR" in prepare_script
-    assert "python .\\scripts\\cemu\\release_candidate_gate.py" in gate_script
-    assert "--output \"$env:CALCENGINE_CEMU_RELEASE_CANDIDATE_CONFIDENCE_PATH\"" in gate_script
-    assert "--evidence-dir \"$env:CALCENGINE_CEMU_RELEASE_CANDIDATE_EVIDENCE_DIR\"" in gate_script
-    assert upload_step["uses"] == "actions/upload-artifact@v4"
-    assert upload_step["with"]["name"] == "cemu-release-candidate-artifacts"
-    assert upload_step["with"]["path"] == "${{ env.CALCENGINE_CEMU_RELEASE_CANDIDATE_ROOT }}"
+    assert on_block["workflow_dispatch"] is None
+    for job in workflow["jobs"].values():
+        assert "self-hosted" not in job["runs-on"]
 
 
 def test_ci_workflow_python_job_installs_yaml_for_workflow_validation_tests() -> None:

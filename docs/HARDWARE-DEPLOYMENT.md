@@ -181,6 +181,6 @@ Only replace baselines where replay confirms an intended pixel change.
 
 Capture the six existing suite baselines and the module-coverage placeholders using the corresponding real-ROM baseline tools.
 Revalidate the archived CEmu end-to-end suite if it is still consumed.
-Then enable `run_release_candidate_gate` in `.github/workflows/test.yml` on the self-hosted Windows CEmu runner.
+Run the [real-ROM release checks](../tests/cemu/README.md#run-real-rom-release-checks-outside-actions) outside GitHub Actions.
 The gate verifies confidence and does not automatically recapture every suite.
 This WSL host has no usable headless CEmu build, so capture remains pending.

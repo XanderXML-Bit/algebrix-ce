@@ -161,12 +161,9 @@ Current status on 2026-04-04:
 - `./scripts/cemu-validate.ps1 -Mode full` completed successfully on the main repo with a fresh `tests/cemu/outputs/cemu-pipeline-summary.json` generated at `2026-04-04T09:07:11-0700`.
 - That fresh full pipeline proves the manifest-backed transfer package is intact (`43` modules + `4` runtime dependencies = `47` staged transfers) and that the current real-ROM wrapper/toolchain is available.
 - The same summary reports all major validation slices green: `23/23` launch + transition checkpoints, `14/14` visible-smoke cases (`28` assertions), `19/19` accuracy cases, `35/35` arithmetic-battery cases, `28/28` module-battery cases, `23/23` real edge cases, `2/2` recovery cases, and `2/2` fake-only hardening cases.
-- The real headless ROM lane remains defined in `.github/workflows/test.yml` as job `cemu-headless`, gated by repository variable `CEMU_HEADLESS_ENABLED=true`.
-- The real-ROM release-candidate gate remains defined in `.github/workflows/test.yml` as separate job `cemu-release-candidate`, gated by repository variable `CEMU_RELEASE_CANDIDATE_GATE_ENABLED=true` or the manual `workflow_dispatch` input `run_release_candidate_gate=true`.
 - `scripts/cemu-validate.ps1` resolves `python.exe` or `py -3` automatically and passes absolute paths to the validation driver.
 - `tests/cemu/ci-config/cemu-validate-config.json` uses repository-relative paths, so the same wrapper/config pair works on developer machines and CI runners.
 - The TypeScript smoke runner defaults to temp artifacts under CI instead of mutating tracked files in `tests/cemu/outputs/`.
-- The dedicated self-hosted release-candidate job writes the confidence report plus the full `release-candidate-gate` evidence tree into a separate runner-temp root and uploads it as artifact `cemu-release-candidate-artifacts`.
 - A fresh Windows-side rerun of `scripts/cemu/release_candidate_gate.py` on `2026-04-04T09:12:46-0700` again produced `release_candidate_ready=true`, `stable=true`, and `archive_lifecycle_stability.stable=true` with the arTIfiCE jailbreak and launch-verification stages both succeeding at `47` transfers / `48` loaded archive entries.
 - The release-candidate gate preserves one `summary.json` per attempt plus the aggregate root report, so failures include the exact attempt that broke repeated real-ROM confidence.
 - Archive lifecycle enforcement now requires stable `loaded_archive_count` / `transfer_count` telemetry and deterministic manifest-backed inventory snapshots when the wrapper exposes `transfer_files`, while preserving count-only fallback compatibility for older/minimal snapshots.
@@ -178,38 +175,11 @@ The wrapper returns:
 - `1`: one or more suites completed but failed
 - `2`: setup or runtime error prevented the requested validation mode from completing
 
-Example CI step:
+## Run real-ROM release checks outside Actions
 
-```powershell
-.\scripts\cemu-validate.ps1 `
-  -Mode full `
-  -Output tests/cemu/outputs/cemu-pipeline-summary.json `
-  -Snapshot tests/cemu/outputs/cemu-pipeline-snapshot.json
-```
+Run the full CEmu validation, TypeScript smoke suite, and repeated release-candidate gate at the exact release commit. Use provisioned tools, a ROM you own, and the matching calculator package. Keep the summaries and captures outside the checkout. Record the commit and identify the ROM, tools, and package without sharing the ROM. If an input is missing, report the release check as unverified.
 
-Self-hosted GitHub Actions run the same wrapper with runner-temp artifact paths:
-
-```powershell
-.\scripts\cemu-validate.ps1 `
-  -Mode full `
-  -Output "$env:RUNNER_TEMP\calcengine-cemu\cemu-pipeline-summary.json" `
-  -Snapshot "$env:RUNNER_TEMP\calcengine-cemu\cemu-pipeline-snapshot.json"
-```
-
-The dedicated self-hosted release-candidate job runs only the focused gate and writes its own artifact root:
-
-```powershell
-python scripts/cemu/release_candidate_gate.py `
-  --output "$env:RUNNER_TEMP\calcengine-cemu-release-candidate\release-candidate-confidence.json" `
-  --evidence-dir "$env:RUNNER_TEMP\calcengine-cemu-release-candidate\release-candidate-gate"
-```
-
-Manual GitHub Actions trigger options:
-
-- Set workflow-dispatch input `run_cemu_headless=true` to run the self-hosted full headless validation job.
-- Set workflow-dispatch input `run_release_candidate_gate=true` to run only the self-hosted real-ROM release-candidate gate.
-- Set repository variable `CEMU_HEADLESS_ENABLED=true` to keep the full self-hosted headless lane enabled on push and pull request events.
-- Set repository variable `CEMU_RELEASE_CANDIDATE_GATE_ENABLED=true` to keep the dedicated release-candidate job enabled on push and pull request events.
+See the [Linux real-ROM lane](../../tools/emulator/linux-realrom/README.md) for native Linux emulator coverage. A Linux emulator pass alone does not replace the repeated release-candidate gate or verify physical hardware.
 
 ## Summary Output
 
